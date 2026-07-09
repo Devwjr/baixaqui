@@ -42,7 +42,12 @@ def executar_download(id_tarefa, url, qualidade, caminho_download):
         opcoes_ydl = {
             "outtmpl": os.path.join(caminho_download, "%(title)s.%(ext)s"),
             "progress_hooks": [lambda d: gancho_progresso(id_tarefa, d)],
-            "extractor_args": {"youtube": {"player_client": ["android"]}},
+            "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+            "http_headers": {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+            },
+            "geo_bypass": True,
         }
 
         if qualidade == "1":
@@ -98,7 +103,14 @@ def obter_formatos():
     if not url:
         return jsonify({"erro": "URL nao fornecida"}), 400
     try:
-        opcoes_ydl = {"quiet": True}
+        opcoes_ydl = {
+            "quiet": True,
+            "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
+            "http_headers": {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+            },
+        }
         with yt_dlp.YoutubeDL(opcoes_ydl) as ydl:
             info = ydl.extract_info(url, download=False)
         lista_formatos = []
