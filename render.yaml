@@ -1,9 +1,9 @@
 services:
   - type: web
     name: baixaqui
-    runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.0"
+      - key: NODE_ENV
+        value: production
