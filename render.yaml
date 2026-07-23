@@ -1,8 +1,0 @@
-services:
-  - type: web
-    name: baixaqui
-    runtime: docker
-    dockerfilePath: Dockerfile
-    envVars:
-      - key: NODE_ENV
-        value: production
