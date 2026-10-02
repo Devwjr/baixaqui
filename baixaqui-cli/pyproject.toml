@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,28 @@ name = "baixaqui"
 version = "1.0.0"
 description = "CLI para baixar videos e musicas de qualquer plataforma online"
 readme = "README.md"
-license = {text = "MIT"}
-requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+keywords = ["yt-dlp", "download", "video", "audio", "mp3", "mp4", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Multimedia :: Sound/Audio",
+]
 dependencies = [
     "click>=8.0",
     "rich>=13.0",
     "yt-dlp>=2024.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Devwjr/baixaqui"
+Repository = "https://github.com/Devwjr/baixaqui"
 
 [project.scripts]
 baixaqui = "baixaqui.cli:main"
@@ -22,6 +37,7 @@ baixaqui = "baixaqui.cli:main"
 dev = [
     "pytest",
     "ruff",
+    "build",
 ]
 
 [tool.setuptools.packages.find]
@@ -29,3 +45,10 @@ include = ["baixaqui*"]
 
 [tool.ruff]
 line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "SIM", "PIE", "PLW"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

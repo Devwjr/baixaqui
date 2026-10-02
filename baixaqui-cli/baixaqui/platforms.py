@@ -1,7 +1,7 @@
 import os
-import sys
-import subprocess
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 
@@ -17,14 +17,7 @@ def get_so() -> str:
 def get_default_download_dir() -> Path:
     so = get_so()
 
-    if so == "windows":
-        home = Path.home()
-        downloads = home / "Downloads"
-        if downloads.exists():
-            return downloads
-        return home
-
-    elif so == "mac":
+    if so == "windows" or so == "mac":
         home = Path.home()
         downloads = home / "Downloads"
         if downloads.exists():
@@ -55,6 +48,35 @@ def get_yt_dlp_path() -> str:
 
 def check_ffmpeg() -> bool:
     return shutil.which("ffmpeg") is not None
+
+
+def get_ffmpeg_path() -> str:
+    return shutil.which("ffmpeg") or "nao encontrado"
+
+
+def get_yt_dlp_version() -> str:
+    """Versao do yt-dlp instalado (ou 'nao encontrado')."""
+    if not check_yt_dlp():
+        return "nao encontrado"
+    try:
+        out = subprocess.run(
+            [get_yt_dlp_path(), "--version"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        return out.stdout.strip() or "desconhecida"
+    except (subprocess.SubprocessError, OSError):
+        return "desconhecida"
+
+
+def get_runtime_js() -> str:
+    """Runtime JavaScript disponivel pro yt-dlp (deno > node)."""
+    for binario in ("deno", "node"):
+        if shutil.which(binario):
+            return binario
+    return "nenhum"
 
 
 def get_terminal_width() -> int:

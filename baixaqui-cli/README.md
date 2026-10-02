@@ -29,8 +29,8 @@ pipx install baixaqui
 ### Desenvolvimento (source)
 
 ```bash
-git clone https://github.com/seu-usuario/baixaqui-cli.git
-cd baixaqui-cli
+git clone https://github.com/Devwjr/baixaqui.git
+cd baixaqui/baixaqui-cli
 pip install -e .
 ```
 
@@ -38,7 +38,7 @@ pip install -e .
 
 | Dependencia | Obrigatorio? | Instalacao |
 |-------------|:------------:|------------|
-| Python 3.8+ | Sim | [python.org](https://python.org) |
+| Python 3.9+ | Sim | [python.org](https://python.org) |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Sim | `pip install yt-dlp` |
 | [ffmpeg](https://ffmpeg.org) | Recomendado | `apt install ffmpeg` / `brew install ffmpeg` / `winget install ffmpeg` |
 
@@ -165,9 +165,11 @@ baixaqui-cli/
 │   ├── core.py            # Logica de download (yt-dlp)
 │   ├── platforms.py       # Deteccao de SO e paths
 │   └── utils.py           # Formatacao e helpers
+├── tests/                 # Testes (pytest / unittest)
 ├── pyproject.toml
 ├── requirements.txt
 ├── setup.py
+├── LICENSE
 └── README.md
 ```
 
@@ -241,6 +243,29 @@ Tente usar uma VPN ou altere o player:
 
 ```bash
 baixaqui dl <url> --format mp4
+```
+
+### "Requested format is not available"
+
+O yt-dlp esta desatualizado ou o video nao tem o formato pedido:
+
+```bash
+pip install -U yt-dlp
+baixaqui dl <url> -f mp4hd   # fallback: melhor formato disponivel
+```
+
+---
+
+## Desenvolvimento
+
+```bash
+pip install -e ".[dev]"
+
+# testes
+pytest
+
+# lint
+ruff check baixaqui tests
 ```
 
 ---
