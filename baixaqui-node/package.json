@@ -1,0 +1,27 @@
+{
+  "name": "baixaqui",
+  "version": "2.0.0",
+  "description": "CLI para baixar vídeos e músicas de qualquer plataforma online (Node.js)",
+  "main": "src/index.js",
+  "bin": {
+    "baixaqui": "src/index.js"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dl": "node src/index.js dl",
+    "info": "node src/index.js info",
+    "check": "node src/index.js check"
+  },
+  "keywords": ["yt-dlp", "download", "video", "audio", "mp3", "mp4", "cli", "nodejs"],
+  "author": "Devwjr",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Devwjr/baixaqui.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {}
+}

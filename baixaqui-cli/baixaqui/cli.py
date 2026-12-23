@@ -12,6 +12,14 @@ from rich.table import Table
 
 from . import __version__
 from .ascii_art import SEPARADOR, print_banner
+from .bunkr import is_bunkr_album_url
+from .compressor import (
+    PRESETS_VIDEO,
+    archivar,
+    classificar,
+    processar,
+    resumo,
+)
 from .core import QUALIDADES, analyze_url, download
 from .platforms import (
     check_ffmpeg,
@@ -68,6 +76,18 @@ def mostrar_info_video(info: dict):
     table = Table(show_header=False, box=box.ROUNDED, border_style="cyan", padding=(0, 1))
     table.add_column("Campo", style="bold")
     table.add_column("Valor")
+
+    if info.get("is_album"):
+        table.add_row("Álbum", info["titulo"])
+        table.add_row("Plataforma", info.get("plataforma", "Bunkr"))
+        table.add_row("Arquivos", str(info.get("total_arquivos", 0)))
+        tamanho = formatar_tamanho(info.get("total_tamanho"))
+        if info.get("arquivos_com_tamanho", 0) != info.get("total_arquivos", 0):
+            tamanho += f" (tamanho conhecido em {info.get('arquivos_com_tamanho', 0)} arquivos)"
+        table.add_row("Espaço estimado", tamanho)
+        console.print()
+        console.print(table)
+        return
 
     duracao = formatar_duracao(int(info["duracao"])) if info.get("duracao") else "N/A"
     table.add_row("Titulo", info["titulo"])
@@ -126,6 +146,21 @@ def executar_download(url: str, qualidade: str, pasta: Path) -> Path:
 
 
 def mostrar_sucesso(arquivo: Path):
+    if arquivo.is_dir():
+        itens = [item for item in arquivo.iterdir() if item.is_file() and not item.name.endswith(".part")]
+        tamanho = sum(item.stat().st_size for item in itens)
+        console.print()
+        console.print(Panel(
+            f"[bold green]Álbum baixado![/bold green]\n\n"
+            f"Arquivos: [cyan]{len(itens)}[/cyan]\n"
+            f"Tamanho: [cyan]{formatar_tamanho(tamanho)}[/cyan]\n"
+            f"Local:   [dim]{arquivo}[/dim]",
+            title="✅ Sucesso",
+            border_style="green",
+        ))
+        console.print()
+        return
+
     console.print()
     console.print(Panel(
         f"[bold green]Download concluido![/bold green]\n\n"
@@ -169,17 +204,21 @@ def modo_interativo():
     console.print(SEPARADOR)
     console.print()
 
-    console.print("  [bold]Escolha o formato de saida:[/bold]\n")
-    tabela_fmt = Table(show_header=False, box=None, padding=(0, 2))
-    tabela_fmt.add_column("Num", style="bold cyan")
-    tabela_fmt.add_column("Formato", style="bold")
-    tabela_fmt.add_column("Descricao", style="dim")
-    for key, val in QUALIDADES.items():
-        tabela_fmt.add_row(f"  [{key}]", val["label"], val["desc"])
-    console.print(tabela_fmt)
-    console.print()
-
-    qual = Prompt.ask("  [bold]Formato[/bold]", choices=list(QUALIDADES), default="2")
+    if info.get("is_album"):
+        qual = "2"
+        qual_info = {"label": "Arquivos originais", "desc": "Preserva o formato de cada item do álbum"}
+    else:
+        console.print("  [bold]Escolha o formato de saida:[/bold]\n")
+        tabela_fmt = Table(show_header=False, box=None, padding=(0, 2))
+        tabela_fmt.add_column("Num", style="bold cyan")
+        tabela_fmt.add_column("Formato", style="bold")
+        tabela_fmt.add_column("Descricao", style="dim")
+        for key, val in QUALIDADES.items():
+            tabela_fmt.add_row(f"  [{key}]", val["label"], val["desc"])
+        console.print(tabela_fmt)
+        console.print()
+        qual = Prompt.ask("  [bold]Formato[/bold]", choices=list(QUALIDADES), default="2")
+        qual_info = QUALIDADES[qual]
 
     console.print()
     console.print(f"  [dim]Pasta de destino: {pasta_padrao}[/dim]")
@@ -195,7 +234,6 @@ def modo_interativo():
         return
 
     console.print()
-    qual_info = QUALIDADES[qual]
     console.print(Panel(
         f"[bold]{qual_info['label']}[/bold] - {qual_info['desc']}\n"
         f"Destino: [cyan]{caminho}[/cyan]",
@@ -204,7 +242,7 @@ def modo_interativo():
     ))
 
     console.print()
-    if not Confirm.ask("  [bold]Confirmar download?[/bold]", default=True):
+    if not Confirm.ask("  [bold]Confirmar download?[/bold]", default=not info.get("is_album")):
         console.print("[yellow]Cancelado.[/yellow]")
         return
 
@@ -237,7 +275,7 @@ def cmd_info(url: str):
     console.print()
 
 
-def cmd_download(url: str, formato: str, output: Optional[str], qualidade: str):
+def cmd_download(url: str, formato: str, output: Optional[str], qualidade: str, confirmar: bool = False):
     print_banner(console)
     verificar_dependencias()
 
@@ -252,11 +290,32 @@ def cmd_download(url: str, formato: str, output: Optional[str], qualidade: str):
         mostrar_erro("Nao deu pra criar a pasta", e)
         sys.exit(1)
 
-    qual_info = QUALIDADES[qualidade]
     console.print(f"  URL:     [cyan]{url}[/cyan]")
-    console.print(f"  Formato: [bold]{qual_info['label']}[/bold] - {qual_info['desc']}")
     console.print(f"  Destino: [dim]{pasta}[/dim]")
     console.print()
+
+    if is_bunkr_album_url(url):
+        try:
+            info = analyze_url(url)
+        except Exception as e:
+            mostrar_erro("Erro ao analisar álbum", e)
+            sys.exit(1)
+        console.print(f"  Álbum: [bold]{info['titulo']}[/bold]")
+        console.print(f"  Arquivos: [cyan]{info['total_arquivos']}[/cyan]")
+        console.print(f"  Espaço estimado: [cyan]{formatar_tamanho(info['total_tamanho'])}[/cyan]")
+        console.print("  Formato: [bold]Original de cada arquivo[/bold]")
+        console.print()
+        if not confirmar:
+            if not sys.stdin.isatty():
+                console.print("[yellow]Álbum não iniciado. Rode novamente com --yes para confirmar o download completo.[/yellow]")
+                sys.exit(2)
+            if not Confirm.ask("  [bold]Baixar todos os arquivos deste álbum?[/bold]", default=False):
+                console.print("[yellow]Cancelado.[/yellow]")
+                return
+    else:
+        qual_info = QUALIDADES[qualidade]
+        console.print(f"  Formato: [bold]{qual_info['label']}[/bold] - {qual_info['desc']}")
+        console.print()
 
     try:
         arquivo = executar_download(url, qualidade, pasta)
@@ -265,6 +324,153 @@ def cmd_download(url: str, formato: str, output: Optional[str], qualidade: str):
         sys.exit(1)
 
     mostrar_sucesso(arquivo)
+
+
+def cmd_compress(caminho: str, preset: str, output: Optional[str],
+                 codec: str, substituir: bool, min_kb: int,
+                 dry_run: bool, modo: str, formato: str,
+                 limpar: bool = False):
+    """Comprime videos/audios (re-encodando) ou arquivos (zip/7z)."""
+    print_banner(console)
+
+    alvo = Path(caminho).expanduser()
+    if not alvo.exists():
+        console.print(f"[red]Nao encontrado:[/red] {alvo}")
+        sys.exit(1)
+
+    # Modo arquivo: tudo vira um .zip/.7z sem tocar no conteudo.
+    if modo == "arquivo":
+        destino = Path(output).expanduser() if output else None
+        console.print(f"  Alvo:    [cyan]{alvo}[/cyan]")
+        console.print(f"  Formato: [bold]{formato.upper()}[/bold]")
+        console.print()
+        try:
+            with console.status("[bold cyan]Compactando...[/bold cyan]", spinner="dots"):
+                res = archivar(alvo, destino, formato, dry_run)
+        except Exception as e:
+            mostrar_erro("Erro ao compactar", e)
+            sys.exit(1)
+
+        if dry_run:
+            console.print(f"[yellow]Simulado:[/yellow] sairia em {res['saida']}")
+            return
+
+        console.print()
+        console.print(Panel(
+            f"[bold green]Compactado![/bold green]\n\n"
+            f"Arquivos: [cyan]{res['total']}[/cyan]\n"
+            f"Antes:    [cyan]{formatar_tamanho(res['antes'])}[/cyan]\n"
+            f"Depois:   [cyan]{formatar_tamanho(res['depois'])}[/cyan]\n"
+            f"Economia: [bold green]{res['poupanca']:.1f}%[/bold green]\n"
+            f"Local:    [dim]{res['saida']}[/dim]",
+            title="📦 Arquivo pronto",
+            border_style="green",
+        ))
+        console.print()
+        return
+
+    # Modo midia: re-encode com ffmpeg.
+    if not check_ffmpeg():
+        console.print(Panel(
+            "[bold red]ffmpeg nao encontrado![/bold red]\n\n"
+            "Necessario para comprimir videos/audios.\n"
+            "[yellow]Instale com:[/yellow]\n"
+            "  [cyan]Ubuntu/Debian:[/cyan] sudo apt install ffmpeg\n"
+            "  [cyan]Mac:[/cyan] brew install ffmpeg\n"
+            "  [cyan]Windows:[/cyan] winget install ffmpeg",
+            title="⚠️  Dependencia faltando",
+            border_style="red",
+        ))
+        sys.exit(1)
+
+    preset_info = PRESETS_VIDEO[preset]
+    dest = Path(output).expanduser() if output else None
+
+    console.print(f"  Alvo:     [cyan]{alvo}[/cyan]")
+    console.print(f"  Preset:   [bold]{preset_info['label']}[/bold] - {preset_info['desc']}")
+    console.print(f"  Codec:    [bold]{codec}[/bold]")
+    console.print(f"  Destino:  [dim]{dest if dest else 'pasta original (sufixo _compressed)'}[/dim]")
+    if substituir:
+        console.print("  [bold yellow]Aviso:[/bold yellow] originais serao substituidos")
+    if limpar:
+        console.print("  [bold yellow]Aviso:[/bold yellow] originais serao apagados apos comprimir")
+    if dry_run:
+        console.print("  [bold yellow]Modo simulado[/bold yellow] (nao vai gravar nada)")
+    console.print()
+
+    resultados: list = []
+
+    with barra_progresso() as progress:
+        task = progress.add_task("Comprimindo", total=100, velocidade="", eta="")
+
+        def on_progress(pct, status):
+            progress.update(task, completed=pct, velocidade="", eta="", description=status)
+
+        def on_status(status):
+            progress.update(task, description=status)
+
+        def on_item(i, total, nome):
+            progress.update(task, description=f"[{i}/{total}] {nome}", completed=0)
+
+        try:
+            resultados = processar(
+                alvo, preset, codec, dest, substituir, min_kb, dry_run, limpar,
+                on_progress, on_status, on_item,
+            )
+        except Exception as e:
+            mostrar_erro("Erro na compressao", e)
+            sys.exit(1)
+
+    if dry_run:
+        console.print()
+        console.print("[yellow]Simulado - nenhum arquivo alterado:[/yellow]")
+        for r in resultados:
+            console.print(f"  • {r['arquivo'].name} [dim]({classificar(r['arquivo'])})[/dim]")
+        console.print()
+        return
+
+    if not resultados:
+        console.print("[yellow]Nenhum arquivo encontrado.[/yellow]")
+        return
+
+    # Tabela detalhada por arquivo.
+    table = Table(box=box.ROUNDED, border_style="cyan", show_lines=False)
+    table.add_column("Arquivo", style="bold", overflow="fold")
+    table.add_column("Tipo", style="dim")
+    table.add_column("Antes", justify="right")
+    table.add_column("Depois", justify="right")
+    table.add_column("Economia", justify="right")
+
+    for r in resultados:
+        nome = r["arquivo"].name
+        antes = formatar_tamanho(r["antes"])
+        if r["depois"] is not None:
+            depois = formatar_tamanho(r["depois"])
+            eco = f"[bold green]{r['poupanca']:.1f}%[/bold green]"
+        elif r["status"] == "ok":
+            depois, eco = "-", "-"
+        else:
+            depois, eco = "-", f"[dim]{r['status']}[/dim]"
+        table.add_row(nome, r["tipo"], antes, depois, eco)
+
+    console.print()
+    console.print(table)
+
+    tot = resumo(resultados)
+    console.print()
+    console.print(Panel(
+        f"Arquivos:  [cyan]{tot['total']}[/cyan] "
+        f"([green]{tot['ok']} comprimidos[/green], "
+        f"[yellow]{tot['sem_ganho']} sem ganho[/yellow], "
+        f"[dim]{tot['pulados']} pulados[/dim], "
+        f"[red]{tot['erros']} erros[/red])\n"
+        f"Antes:     [cyan]{formatar_tamanho(tot['antes'])}[/cyan]\n"
+        f"Depois:    [cyan]{formatar_tamanho(tot['depois'])}[/cyan]\n"
+        f"Economia:  [bold green]{tot['poupanca']:.1f}%[/bold green]",
+        title="✅ Resumo da compressao",
+        border_style="green",
+    ))
+    console.print()
 
 
 @click.group(invoke_without_command=True)
@@ -298,11 +504,12 @@ def info(url):
     help="Formato de saida",
 )
 @click.option("-o", "--output", "output", type=click.Path(), default=None, help="Pasta de destino")
-def dl(url, formato, output):
+@click.option("-y", "--yes", "confirmar", is_flag=True, help="Confirma o download completo de um álbum")
+def dl(url, formato, output, confirmar):
     """Baixa um video/musica pela URL"""
     mapa = {"mp3": "1", "mp4": "2", "mp4hd": "3"}
     qual = mapa.get(formato, "2")
-    cmd_download(url, formato, output, qual)
+    cmd_download(url, formato, output, qual, confirmar)
 
 
 @cli.command()
@@ -340,6 +547,42 @@ def check():
 
     if not yt_dlp_ok:
         sys.exit(1)
+
+
+@cli.command()
+@click.argument("caminho", type=click.Path())
+@click.option(
+    "-p", "--preset", "preset",
+    type=click.Choice(list(PRESETS_VIDEO)),
+    default="balanceado",
+    help="Nivel de compressao da midia",
+)
+@click.option("-o", "--output", "output", type=click.Path(), default=None, help="Pasta de destino")
+@click.option(
+    "-c", "--codec", "codec",
+    type=click.Choice(["h264", "h265"]),
+    default="h264",
+    help="Codec de video (h265 comprime mais)",
+)
+@click.option("--substituir", is_flag=True, help="Substitui os arquivos originais")
+@click.option("--min-kb", "min_kb", type=int, default=0, help="Ignora arquivos menores que N KB")
+@click.option("--sim", "dry_run", is_flag=True, help="Mostra o que faria sem alterar nada")
+@click.option("--limpar", is_flag=True, help="Apaga o original apos comprimir com sucesso")
+@click.option(
+    "-m", "--modo", "modo",
+    type=click.Choice(["midia", "arquivo"]),
+    default="midia",
+    help="midia=reencoda video/audio | arquivo=gera .zip/.7z",
+)
+@click.option(
+    "--formato", "formato",
+    type=click.Choice(["zip", "7z"]),
+    default="zip",
+    help="Formato do archive (modo arquivo)",
+)
+def compress(caminho, preset, output, codec, substituir, min_kb, dry_run, modo, formato, limpar):
+    """Comprime videos/audios baixados ou empacota tudo em zip/7z"""
+    cmd_compress(caminho, preset, output, codec, substituir, min_kb, dry_run, modo, formato, limpar)
 
 
 def main():

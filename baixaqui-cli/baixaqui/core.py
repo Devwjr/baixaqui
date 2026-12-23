@@ -4,6 +4,13 @@ import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
+from .bunkr import (
+    analisar_album,
+    analisar_album_bunkrsearch,
+    baixar_album,
+    is_bunkr_album_url,
+    is_bunkrsearch_album_url,
+)
 from .platforms import get_yt_dlp_path
 
 # Seletores de formato com cadeia de fallback.
@@ -62,6 +69,11 @@ def extrair_erro(stderr: str) -> str:
 
 
 def analyze_url(url: str) -> dict:
+    if is_bunkrsearch_album_url(url):
+        return analisar_album_bunkrsearch(url)
+    if is_bunkr_album_url(url):
+        return analisar_album(url)
+
     ytdlp = get_yt_dlp_path()
     args = [
         ytdlp,
@@ -118,6 +130,14 @@ def download(
     on_progress(progresso%, velocidade, eta)
     on_status(texto curto para a barra)
     """
+    if is_bunkrsearch_album_url(url):
+        info = analisar_album_bunkrsearch(url)
+        return baixar_album(info, output_dir, on_progress, on_status)
+
+    if is_bunkr_album_url(url):
+        info = analisar_album(url)
+        return baixar_album(info, output_dir, on_progress, on_status)
+
     ytdlp = get_yt_dlp_path()
     qual_info = QUALIDADES.get(qualidade, QUALIDADES["2"])
 
